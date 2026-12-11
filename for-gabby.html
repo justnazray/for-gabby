@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>For You</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-paper: #f7f3eb;
+      --ink: #2b241e;
+      --ink-muted: #7a6f64;
+      --accent: #2c4a3e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100dvh;
+      background-color: var(--bg-paper);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* =========================================
+       PAGE 1: HAND-DRAWN ENVELOPE COVER
+       ========================================= */
+    .cover-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 18px;
+      background-color: var(--bg-paper);
+      cursor: pointer;
+      transition: opacity 0.65s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .cover-screen.is-leaving {
+      opacity: 0;
+      transform: translateY(-18px) scale(0.98);
+      pointer-events: none;
+    }
+
+    .cover-screen.is-gone {
+      display: none;
+    }
+
+    .envelope-art-wrap {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.35s ease;
+    }
+
+    .cover-screen:hover .envelope-art-wrap {
+      transform: scale(1.015);
+    }
+
+    .cover-screen:active .envelope-art-wrap {
+      transform: scale(0.99);
+    }
+
+    .envelope-art {
+      width: 100%;
+      height: auto;
+      max-height: 78dvh;
+      object-fit: contain;
+      display: block;
+      border-radius: 6px;
+      filter: drop-shadow(0 16px 32px rgba(48, 36, 22, 0.14));
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    .tap-cue {
+      margin-top: 20px;
+      font-size: 0.78rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      opacity: 0.85;
+      animation: gentlePulse 2.4s ease-in-out infinite;
+    }
+
+    @keyframes gentlePulse {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 0.95; }
+    }
+
+    /* =========================================
+       PAGE 2: FULL-PAGE HANDWRITTEN LETTER
+       ========================================= */
+    .letter-page {
+      display: none;
+      width: 100%;
+      min-height: 100dvh;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 56px;
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .letter-page.is-visible {
+      display: flex;
+    }
+
+    .letter-page.is-shown {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .letter-sheet {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .letter-scan {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 4px;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    /* =========================================
+       SCRATCH AREA & POST-REVEAL ACTIONS
+       ========================================= */
+    .scratch-section {
+      width: 100%;
+      max-width: 380px;
+      margin-top: 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .scratch-container {
+      position: relative;
+      width: 100%;
+      height: 76px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #ffffff;
+      border: 1px dashed #c7b8a1;
+      box-shadow: 0 4px 14px rgba(48, 36, 22, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+
+    .code-reveal {
+      font-family: 'Inter', monospace;
+      font-size: 1.2rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: var(--ink);
+      padding: 0 14px;
+      text-align: center;
+      word-break: break-all;
+    }
+
+    #scratchCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+      transition: opacity 0.55s ease;
+    }
+
+    #scratchCanvas:active {
+      cursor: grabbing;
+    }
+
+    #scratchCanvas.cleared {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Hidden until foil is scratched off */
+    .voucher-actions {
+      width: 100%;
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 0;
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition:
+        opacity 0.5s ease 0.15s,
+        transform 0.5s ease 0.15s,
+        max-height 0.5s ease,
+        margin-top 0.5s ease;
+    }
+
+    .voucher-actions.unlocked {
+      margin-top: 16px;
+      max-height: 90px;
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .btn {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.86rem;
+      font-weight: 500;
+      padding: 11px 18px;
+      border-radius: 7px;
+      border: none;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.2s ease, transform 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: #21382f;
+    }
+
+    .btn-secondary {
+      background: #e8dfd0;
+      color: var(--ink);
+    }
+
+    .btn-secondary:hover {
+      background: #ddd1be;
+    }
+
+    /* Helpful fallback box only shown if image file isn't added yet */
+    .missing-img-note {
+      width: 100%;
+      padding: 48px 20px;
+      border: 1.5px dashed #bfb29e;
+      border-radius: 8px;
+      text-align: center;
+      color: var(--ink-muted);
+      font-size: 0.9rem;
+      line-height: 1.5;
+      background: rgba(255, 255, 255, 0.45);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- PAGE 1: Tap anywhere on screen to open -->
+  <section class="cover-screen" id="coverScreen" role="button" tabindex="0" aria-label="Tap anywhere to open letter">
+    <div class="envelope-art-wrap" id="envelopeArtWrap">
+      <img
+        id="envelopeImg"
+        class="envelope-art"
+        alt="Hand-drawn envelope"
+      />
+    </div>
+    <p class="tap-cue">Tap anywhere to open</p>
+  </section>
+
+  <!-- PAGE 2: Full-page handwritten letter + scratch voucher -->
+  <main class="letter-page" id="letterPage">
+    <div class="letter-sheet">
+      <img
+        id="letterImg"
+        class="letter-scan"
+        alt="Handwritten letter"
+      />
+
+      <div class="scratch-section">
+        <div class="scratch-container" id="scratchContainer">
+          <span class="code-reveal" id="codeDisplay"></span>
+          <canvas id="scratchCanvas"></canvas>
+        </div>
+
+        <div class="voucher-actions" id="voucherActions">
+          <button type="button" class="btn btn-secondary" id="copyBtn">Copy Code</button>
+          <a id="redeemLink" href="https://www.kobo.com/redeem" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Redeem on Kobo ↗</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // ==================================================
+    // CUSTOMIZE YOUR ARTWORK FILES & KOBO CODE HERE
+    // ==================================================
+    const GIFT_CONFIG = {
+      envelopeImage: "envelope.png",         // Your hand-drawn envelope front
+      letterImage: "letter.png",             // Your scanned handwritten note
+      koboCode: "XXXX-XXXX-XXXX-XXXX",       // Replace with your real Kobo code before publishing
+      redeemUrl: "https://www.kobo.com/redeem"
+    };
+
+    // ==================================================
+    // PAGE TRANSITION & SCRATCH LOGIC
+    // ==================================================
+    const coverScreen = document.getElementById("coverScreen");
+    const envelopeImg = document.getElementById("envelopeImg");
+    const letterPage = document.getElementById("letterPage");
+    const letterImg = document.getElementById("letterImg");
+    const codeDisplay = document.getElementById("codeDisplay");
+    const redeemLink = document.getElementById("redeemLink");
+    const scratchContainer = document.getElementById("scratchContainer");
+    const canvas = document.getElementById("scratchCanvas");
+    const ctx = canvas.getContext("2d");
+    const voucherActions = document.getElementById("voucherActions");
+    const copyBtn = document.getElementById("copyBtn");
+
+    envelopeImg.src = GIFT_CONFIG.envelopeImage;
+    letterImg.src = GIFT_CONFIG.letterImage;
+    codeDisplay.textContent = GIFT_CONFIG.koboCode;
+    redeemLink.href = GIFT_CONFIG.redeemUrl;
+
+    // Show clean placeholder instructions if testing locally before adding images
+    envelopeImg.addEventListener("error", () => {
+      envelopeImg.outerHTML = `<div class="missing-img-note">Place your envelope drawing here as <strong>${GIFT_CONFIG.envelopeImage}</strong><br>(Tap anywhere to preview the next page)</div>`;
+    });
+
+    letterImg.addEventListener("error", () => {
+      letterImg.outerHTML = `<div class="missing-img-note">Place your scanned handwritten letter here as <strong>${GIFT_CONFIG.letterImage}</strong></div>`;
+    });
+
+    let isOpened = false;
+    let isDrawing = false;
+    let hasScratched = false;
+    let isRevealed = false;
+
+    function goToLetterPage() {
+      if (isOpened) return;
+      isOpened = true;
+
+      coverScreen.classList.add("is-leaving");
+
+      setTimeout(() => {
+        coverScreen.classList.add("is-gone");
+        letterPage.classList.add("is-visible");
+        window.scrollTo(0, 0);
+
+        requestAnimationFrame(() => {
+          letterPage.classList.add("is-shown");
+          drawFoil();
+        });
+      }, 620);
+    }
+
+    coverScreen.addEventListener("click", goToLetterPage);
+    coverScreen.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        goToLetterPage();
+      }
+    });
+
+    function drawFoil() {
+      if (isRevealed || hasScratched) return;
+      const rect = scratchContainer.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Brushed gold foil finish
+      const grad = ctx.createLinearGradient(0, 0, rect.width, rect.height);
+      grad.addColorStop(0, "#d4af37");
+      grad.addColorStop(0.35, "#f3e5ab");
+      grad.addColorStop(0.7, "#c59b27");
+      grad.addColorStop(1, "#e6c767");
+
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, rect.width, rect.height);
+
+      // Subtle metallic grain
+      for (let i = 0; i < 160; i++) {
+        ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.22)" : "rgba(120,85,15,0.12)";
+        ctx.fillRect(Math.random() * rect.width, Math.random() * rect.height, 2, 2);
+      }
+
+      ctx.fillStyle = "#5c430d";
+      ctx.font = "600 13px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("SCRATCH TO REVEAL", rect.width / 2, rect.height / 2);
+    }
+
+    // Keep foil sized accurately if screen rotates or resizes before scratching
+    const resizeObserver = new ResizeObserver(() => {
+      if (isOpened && !hasScratched && !isRevealed) {
+        drawFoil();
+      }
+    });
+    resizeObserver.observe(scratchContainer);
+
+    function scratchAt(clientX, clientY) {
+      if (isRevealed) return;
+      hasScratched = true;
+
+      const rect = canvas.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.beginPath();
+      ctx.arc(x, y, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      checkScratchProgress();
+    }
+
+    function checkScratchProgress() {
+      if (isRevealed) return;
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const pixels = imageData.data;
+      let transparentPixels = 0;
+      const step = 32;
+
+      for (let i = 3; i < pixels.length; i += step) {
+        if (pixels[i] < 128) transparentPixels++;
+      }
+
+      const totalSampled = pixels.length / step;
+      if (transparentPixels / totalSampled > 0.45) {
+        revealCode();
+      }
+    }
+
+    function revealCode() {
+      if (isRevealed) return;
+      isRevealed = true;
+      canvas.classList.add("cleared");
+      voucherActions.classList.add("unlocked");
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      isDrawing = true;
+      canvas.setPointerCapture(e.pointerId);
+      scratchAt(e.clientX, e.clientY);
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!isDrawing) return;
+      scratchAt(e.clientX, e.clientY);
+    });
+
+    canvas.addEventListener("pointerup", () => {
+      isDrawing = false;
+    });
+
+    canvas.addEventListener("pointercancel", () => {
+      isDrawing = false;
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(GIFT_CONFIG.koboCode);
+        copyBtn.textContent = "Copied!";
+        setTimeout(() => {
+          copyBtn.textContent = "Copy Code";
+        }, 2000);
+      } catch {
+        const range = document.createRange();
+        range.selectNode(codeDisplay);
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+        copyBtn.textContent = "Selected!";
+        setTimeout(() => {
+          copyBtn.textContent = "Copy Code";
+        }, 2000);
+      }
+    });
+  </script>
+</body>
+</html>
